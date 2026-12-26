@@ -42,9 +42,9 @@ jobs:
       - name: Publish Direct Download Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: "مراجع الفيديو — Android APK"
-          body: "نسخة APK مباشرة لتطبيق مراجع الفيديو (Video QA Reviewer)."
+          tag_name: v1.1.0
+          name: "مراجع الفيديو v1.1.0 — مراجعة تلقائية شاملة"
+          body: "تحديث v1.1.0: إصلاح تداخل شريط الساعة والنص المقصوص + فحص تلقائي محلي (مقاس/بصمة/تكرار/صوت/حركة) + مراجعة تلقائية شاملة بالصوت والصورة عبر Gemini File API."
           make_latest: true
           files: |
             video-qa-reviewer.apk

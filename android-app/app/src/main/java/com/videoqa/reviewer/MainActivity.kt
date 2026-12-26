@@ -9,12 +9,15 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.view.WindowCompat
 import com.videoqa.reviewer.ui.ReviewerScreen
 import com.videoqa.reviewer.ui.VideoQATheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Ensure system status bar and navigation bar never overlap app content
+        WindowCompat.setDecorFitsSystemWindows(window, true)
         val initialVideoUri = extractVideoUri(intent)
 
         setContent {
