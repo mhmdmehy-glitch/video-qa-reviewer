@@ -203,7 +203,7 @@ object AutoReviewer {
         onProgress: (Int, String) -> Unit
     ): AiAutoReviewResult = withContext(Dispatchers.IO) {
         val cleanKey = apiKey.trim()
-        val model = modelName.trim().ifBlank { "gemini-2.5-flash" }
+        val preferred = modelName.trim().ifBlank { "gemini-3.5-flash-lite" }
         val mime = context.contentResolver.getType(uri) ?: "video/mp4"
 
         onProgress(15, "جاري رفع الفيديو الكامل (صورة وصوت) للتحليل...")
@@ -230,18 +230,83 @@ object AutoReviewer {
                 throw IllegalStateException("انتهت مهلة معالجة الفيديو — حاول مرة تانية.")
             }
 
-            onProgress(78, "جاري فحص الـ5 أقسام (المحتوى، الصورة، الصوت، الهوية، قبل النشر)...")
+            onProgress(76, "جاري فحص الـ5 أقسام (المحتوى، الصورة، الصوت، الهوية، قبل النشر)...")
             val prompt = buildStrictReviewPrompt(channel, format, video)
-            val rawJson = callGenerateContent(fileUriRemote, mime, prompt, model, cleanKey)
 
+            val candidates = buildModelCandidates(preferred, cleanKey)
+            var lastErr: Exception? = null
+            var rawJson: String? = null
+
+            outer@ for (model in candidates) {
+                for (attempt in 1..2) {
+                    try {
+                        if (attempt > 1 || model != preferred) {
+                            onProgress(80, "الخادم مشغول — إعادة المحاولة تلقائياً بموديل $model...")
+                        }
+                        rawJson = callGenerateContent(fileUriRemote, mime, prompt, model, cleanKey)
+                        break@outer
+                    } catch (e: HttpApiException) {
+                        lastErr = e
+                        if (e.code == 503 || e.code == 429) {
+                            if (attempt == 1) delay(3500)
+                            continue
+                        }
+                        if (e.code == 404) {
+                            // Try next candidate model immediately
+                            break
+                        }
+                        throw e
+                    } catch (e: Exception) {
+                        lastErr = e
+                        throw e
+                    }
+                }
+            }
+
+            val finalJson = rawJson ?: throw (lastErr ?: IllegalStateException("كل موديلات Gemini مشغولة حالياً — جرّب بعد شوية."))
             onProgress(95, "جاري تجهيز التقرير والحكم النهائي...")
-            parseReviewJson(rawJson, channel)
+            parseReviewJson(finalJson, channel)
         } finally {
             // Privacy cleanup: delete uploaded video from Gemini servers
             try {
                 deleteRemoteFile(fileNameRemote, cleanKey)
             } catch (_: Exception) {}
         }
+    }
+
+    private class HttpApiException(val code: Int, override val message: String) : Exception(message)
+
+    private fun buildModelCandidates(preferred: String, apiKey: String): List<String> {
+        val list = linkedSetOf(preferred, "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.0-flash", "gemini-flash-latest")
+        // Also discover currently active Flash models from the user's API key
+        try {
+            val url = URL("https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 8000
+                readTimeout = 8000
+            }
+            if (conn.responseCode in 200..299) {
+                val text = conn.inputStream.bufferedReader(Charsets.UTF_8).use(BufferedReader::readText)
+                val arr = JSONObject(text).optJSONArray("models") ?: JSONArray()
+                for (i in 0 until arr.length()) {
+                    val m = arr.optJSONObject(i) ?: continue
+                    val methods = m.optJSONArray("supportedGenerationMethods") ?: JSONArray()
+                    var supportsGen = false
+                    for (j in 0 until methods.length()) {
+                        if (methods.optString(j) == "generateContent") supportsGen = true
+                    }
+                    val id = m.optString("name").removePrefix("models/")
+                    if (supportsGen && id.contains("flash", ignoreCase = true) && !id.contains("image", ignoreCase = true) && !id.contains("tts", ignoreCase = true) && !id.contains("audio-dialog", ignoreCase = true)) {
+                        list.add(id)
+                    }
+                }
+            }
+            conn.disconnect()
+        } catch (_: Exception) {
+            // Keep hardcoded fallback order
+        }
+        return list.toList().take(6)
     }
 
     private fun uploadFileResumable(
@@ -363,7 +428,8 @@ object AutoReviewer {
         val code = conn.responseCode
         if (code !in 200..299) {
             val err = readError(conn)
-            throw IllegalStateException("فشل تحليل الفيديو (HTTP $code): $err")
+            conn.disconnect()
+            throw HttpApiException(code, "فشل تحليل الفيديو (HTTP $code): $err")
         }
         val respText = conn.inputStream.bufferedReader(Charsets.UTF_8).use(BufferedReader::readText)
         conn.disconnect()

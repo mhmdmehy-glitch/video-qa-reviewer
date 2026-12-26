@@ -951,7 +951,7 @@
 
   async function runAiPreCheck() {
     const apiKey = $('aiApiKey').value.trim();
-    const model = $('aiModel').value.trim() || 'gemini-2.5-flash';
+    const model = $('aiModel').value.trim() || 'gemini-3.5-flash-lite';
     const box = $('aiResultBox');
 
     if (!apiKey) {
@@ -1358,12 +1358,12 @@
     // AI Modal
     $('btnOpenAI').addEventListener('click', async () => {
       $('aiApiKey').value = (await DB.getSetting('geminiApiKey', '')) || '';
-      $('aiModel').value = (await DB.getSetting('geminiModel', 'gemini-2.5-flash')) || 'gemini-2.5-flash';
+      $('aiModel').value = (await DB.getSetting('geminiModel', 'gemini-3.5-flash-lite')) || 'gemini-3.5-flash-lite';
       $('aiModal').classList.remove('hidden');
     });
     $('btnSaveAiKey').addEventListener('click', async () => {
       await DB.setSetting('geminiApiKey', $('aiApiKey').value.trim());
-      await DB.setSetting('geminiModel', $('aiModel').value.trim() || 'gemini-2.5-flash');
+      await DB.setSetting('geminiModel', $('aiModel').value.trim() || 'gemini-3.5-flash-lite');
       showToast('تم حفظ الإعدادات محلياً على جهازك ✓');
     });
     $('btnRunAiCheck').addEventListener('click', runAiPreCheck);

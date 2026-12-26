@@ -53,7 +53,7 @@ fun ReviewerScreen(initialVideoUri: Uri?) {
     val audioManager = remember { context.getSystemService<AudioManager>() }
 
     var geminiApiKey by remember { mutableStateOf(prefs.getString(KEY_GEMINI_API, "") ?: "") }
-    var geminiModel by remember { mutableStateOf(prefs.getString(KEY_GEMINI_MODEL, "gemini-2.5-flash") ?: "gemini-2.5-flash") }
+    var geminiModel by remember { mutableStateOf(prefs.getString(KEY_GEMINI_MODEL, "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite") }
     var autoRunOnPick by remember { mutableStateOf(prefs.getBoolean(KEY_AUTO_RUN, true)) }
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0 Review, 1 Checklist, 2 Issues, 3 History
@@ -573,40 +573,46 @@ fun ReviewerScreen(initialVideoUri: Uri?) {
                                 modifier = Modifier.fillMaxSize()
                             )
                             if (showOverlays) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopStart)
-                                        .padding(8.dp)
-                                        .size(44.dp)
-                                        .border(2.dp, Color(selectedChannel.primaryColorHex), RoundedCornerShape(8.dp)),
-                                    contentAlignment = Alignment.Center
+                                androidx.compose.runtime.CompositionLocalProvider(
+                                    androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
                                 ) {
-                                    Text("لوجو", color = Color.White, fontSize = 9.sp)
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .padding(bottom = 44.dp)
-                                        .fillMaxWidth(0.72f)
-                                        .height(34.dp)
-                                        .border(1.5.dp, Color(0xFF38BDF8), RoundedCornerShape(8.dp)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text("النص تحت وفي النص", color = Color(0xFFE0F2FE), fontSize = 9.5.sp)
-                                }
-                                if (currentPosSec < 3) {
-                                    Surface(
-                                        color = Color(0xFFF59E0B),
-                                        shape = RoundedCornerShape(99.dp),
-                                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
-                                    ) {
-                                        Text(
-                                            "أول 3 ثواني — الهوك",
-                                            color = Color.Black,
-                                            fontSize = 9.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                        )
+                                    Box(modifier = Modifier.fillMaxSize()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopStart)
+                                                .padding(8.dp)
+                                                .size(44.dp)
+                                                .border(2.dp, Color(selectedChannel.primaryColorHex), RoundedCornerShape(8.dp)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text("لوجو", color = Color.White, fontSize = 9.sp)
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .padding(bottom = 44.dp)
+                                                .fillMaxWidth(0.72f)
+                                                .height(34.dp)
+                                                .border(1.5.dp, Color(0xFF38BDF8), RoundedCornerShape(8.dp)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text("النص تحت وفي النص", color = Color(0xFFE0F2FE), fontSize = 9.5.sp)
+                                        }
+                                        if (currentPosSec < 3) {
+                                            Surface(
+                                                color = Color(0xFFF59E0B),
+                                                shape = RoundedCornerShape(99.dp),
+                                                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                                            ) {
+                                                Text(
+                                                    "أول 3 ثواني — الهوك",
+                                                    color = Color.Black,
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -913,7 +919,7 @@ fun ReviewerScreen(initialVideoUri: Uri?) {
             confirmButton = {
                 TextButton(onClick = {
                     geminiApiKey = tmpKey.trim()
-                    geminiModel = tmpModel.trim().ifBlank { "gemini-2.5-flash" }
+                    geminiModel = tmpModel.trim().ifBlank { "gemini-3.5-flash-lite" }
                     autoRunOnPick = tmpAuto
                     prefs.edit()
                         .putString(KEY_GEMINI_API, geminiApiKey)
