@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1018" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>مراجع الفيديو | Video QA Reviewer</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="app-title">
+      <div class="brand-dot" id="headerBrandDot">✓</div>
+      <div>
+        <h1>مراجع الفيديو</h1>
+        <small id="headerSubtitle">الكبسولة • 9:16 شورت/ريل</small>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="btnOpenAI" title="مساعد AI الاختياري">✨</button>
+      <button class="icon-btn" id="btnOpenReport" title="التقرير والحكم">📄</button>
+      <button class="icon-btn" id="btnNewSession" title="مراجعة جديدة">↺</button>
+    </div>
+  </header>
+
+  <div class="verdict-banner incomplete" id="verdictBanner">
+    <div>
+      <div class="verdict-badge" id="verdictBadge">⏳ المراجعة ناقصة</div>
+      <div class="verdict-sub" id="verdictSub">افتح نفس الملف اللي هيتنشر وشوفه من أوله لآخره بالصوت.</div>
+    </div>
+    <button class="verdict-cta" id="btnBannerAction">التقرير</button>
+  </div>
+
+  <main class="main-content">
+    <!-- TAB 1: REVIEW / PLAYER -->
+    <section id="tab-review" class="tab-panel">
+      <div class="card">
+        <div class="grid-2">
+          <div class="field">
+            <label for="channelSelect">القناة</label>
+            <select id="channelSelect"></select>
+          </div>
+          <div class="field">
+            <label>نوع الفيديو</label>
+            <div class="seg-toggle">
+              <button type="button" data-format="short" class="active">شورت 9:16</button>
+              <button type="button" data-format="long">طويل 16:9</button>
+            </div>
+          </div>
+        </div>
+
+        <input type="file" id="videoFileInput" accept="video/*" class="hidden" />
+        <div class="drop-zone" id="videoDropZone">
+          <strong>📁 افتح ملف الفيديو النهائي من موبايلك</strong>
+          <span>يتشغل محلياً بالكامل بالصوت (بدون رفع) • يحسب بصمة SHA-256 للنسخة دي بالذات</span>
+        </div>
+
+        <div id="versionAlert"></div>
+      </div>
+
+      <div class="card hidden" id="playerCard">
+        <div class="player-stage" id="playerStage">
+          <video id="videoPlayer" controls playsinline preload="metadata"></video>
+          <div class="safe-overlay" id="safeOverlay">
+            <div class="ov-top-forbidden hidden" id="ovTopForbidden">منطقة ممنوع فيها عنوان ثابت فوق</div>
+            <div class="ov-logo-zone hidden" id="ovLogoZone">اللوجو<br/>فوق شمال</div>
+            <div class="ov-caption-zone hidden" id="ovCaptionZone">مكان النص: تحت وفي النص (مقروء على الموبايل)</div>
+            <div class="ov-hook-pill hidden" id="ovHookPill">أول 3 ثواني — الهوك!</div>
+            <div class="ov-brand-strip hidden" id="ovBrandStrip"></div>
+          </div>
+        </div>
+
+        <div class="coverage-wrap">
+          <div class="coverage-header">
+            <span id="coverageText">المشاهدة الفعلية بالصوت: 0%</span>
+            <span id="currentTimeLabel" class="mono">00:00 / 00:00</span>
+          </div>
+          <canvas id="coverageCanvas" class="coverage-canvas" width="600" height="12" title="اضغط للانتقال لأي لحظة"></canvas>
+          <div class="small-muted mt-8">الأخضر: اتشاف بالصوت • الأصفر: اتشاف مكتوم (لازم تعيده بالصوت) • الرمادي: لسه ماتشافش</div>
+        </div>
+
+        <div class="audio-meter">
+          <span id="audioStateLabel">🔊 الصوت شغال</span>
+          <div class="meter-track"><div class="meter-fill" id="audioMeterFill"></div></div>
+          <span id="audioDbLabel" class="mono">--</span>
+        </div>
+
+        <div class="player-actions">
+          <button class="btn btn-danger btn-sm" id="btnAddFixNow">⚠️ + عيب مؤثر</button>
+          <button class="btn btn-info btn-sm" id="btnAddNoteNow">💬 + ملاحظة شكلية</button>
+          <button class="btn btn-sm" id="btnJumpStart">⏮ من البداية</button>
+          <button class="btn btn-sm" id="btnReplayHook">🔥 أول 3 ثواني</button>
+        </div>
+
+        <div class="chip-row">
+          <button class="chip chip-toggle active" data-overlay="logo">اللوجو فوق شمال</button>
+          <button class="chip chip-toggle active" data-overlay="caption">النص تحت في النص</button>
+          <button class="chip chip-toggle active" data-overlay="top">بدون عنوان فوق</button>
+          <button class="chip chip-toggle active" data-overlay="brand">شريط اللون</button>
+          <button class="chip chip-toggle" id="btnToggleSpeed" title="السرعة العادية مطلوبة لسماع النطق بدقة">السرعة: 1× (موصى)</button>
+        </div>
+      </div>
+
+      <div class="card hidden" id="fileMetaCard">
+        <div class="card-title">
+          <h3>بيانات النسخة والبصمة</h3>
+          <span class="chip" id="techStatusChip">جاري الفحص</span>
+        </div>
+        <div class="meta-grid" id="metaGrid"></div>
+        <div class="chip-row" id="autoCheckChips"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <h3>الغلاف والكابشن (اختياري لو مطلوبين)</h3>
+        </div>
+        <div class="field">
+          <label for="coverFileInput">صورة الغلاف (Thumbnail)</label>
+          <input type="file" id="coverFileInput" accept="image/*" class="input" />
+          <img id="coverPreview" class="cover-preview hidden" alt="معاينة الغلاف" />
+        </div>
+        <div class="field">
+          <label for="captionInput">نص الكابشن <span id="captionCount" class="mono">(0 حرف)</span></label>
+          <textarea id="captionInput" placeholder="اكتب أو الصق الكابشن هنا لمراجعة الإملاء والوضوح والـCTA..."></textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CHECKLIST (5 SECTIONS) -->
+    <section id="tab-checklist" class="tab-panel hidden">
+      <div class="card">
+        <div class="card-title">
+          <h3>ملخص التقدم</h3>
+          <span class="chip info" id="checklistProgressChip">0 / 0</span>
+        </div>
+        <div class="small-muted">الـPASS بيتحسب تلقائياً فقط لما كل البنود الإلزامية تعدّي، وتشوف الفيديو كله بالصوت، ومفيش عيب مؤثر أو مصدر طبي ناقص.</div>
+      </div>
+
+      <div class="card hidden" id="medicalSourceCard">
+        <div class="card-title">
+          <h3>🩺 بوابة المصدر الطبي (إلزامي لـ <span id="medChannelName"></span>)</h3>
+        </div>
+        <div class="seg-toggle mb-8">
+          <button type="button" data-med="confirmed" id="btnMedConfirmed">تم تأكيد المصدر ✓</button>
+          <button type="button" data-med="waiting_source" id="btnMedWaiting">في انتظار المصدر ⏳</button>
+        </div>
+        <div class="field">
+          <label for="medicalSourceInput">رابط أو مرجع المصدر الطبي</label>
+          <input type="text" id="medicalSourceInput" class="input" placeholder="مثال: WHO / CDC / AWMF / دراسة بتاريخ..." />
+        </div>
+      </div>
+
+      <div id="checklistContainer"></div>
+    </section>
+
+    <!-- TAB 3: ISSUES & NOTES -->
+    <section id="tab-issues" class="tab-panel hidden">
+      <div class="card">
+        <div class="card-title">
+          <h3>العيوب والملاحظات المسجلة</h3>
+          <div class="flex-gap">
+            <button class="btn btn-danger btn-sm" id="btnAddFixTab">+ عيب مؤثر</button>
+            <button class="btn btn-info btn-sm" id="btnAddNoteTab">+ ملاحظة</button>
+          </div>
+        </div>
+        <div class="small-muted">اضغط على الدقيقة والثانية علشان الفيديو ينط لها مباشرة. الملاحظة الشكلية مش بتوقف الفيديو.</div>
+      </div>
+
+      <div id="issuesListContainer"></div>
+    </section>
+
+    <!-- TAB 4: HISTORY -->
+    <section id="tab-history" class="tab-panel hidden">
+      <div class="card">
+        <div class="card-title">
+          <h3>سجل المراجعات وكشف التكرار</h3>
+          <div class="flex-gap">
+            <button class="btn btn-sm" id="btnExportBackup">تصدير نسخة احتياطية</button>
+            <button class="btn btn-sm" id="btnImportBackup">استيراد</button>
+            <input type="file" id="importBackupInput" accept="application/json" class="hidden" />
+          </div>
+        </div>
+        <input type="search" id="historySearch" class="input" placeholder="بحث باسم الملف أو القناة أو الحكم أو البصمة..." />
+      </div>
+      <div id="historyContainer"></div>
+    </section>
+
+    <!-- TAB 5: CHANNELS -->
+    <section id="tab-channels" class="tab-panel hidden">
+      <div class="card">
+        <div class="card-title">
+          <h3>القنوات والهوية البصرية</h3>
+          <button class="btn btn-primary btn-sm" id="btnAddChannel">+ قناة جديدة</button>
+        </div>
+        <div class="small-muted">خصص ألوان وشعار ولغة وقواعد كل قناة (مثل قفل المصدر الطبي أو حوار الممرض والمريض من غير موسيقى).</div>
+      </div>
+      <div id="channelsContainer"></div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="review"><span class="ico">🎬</span><span>المراجعة</span></button>
+    <button class="nav-btn" data-tab="checklist"><span class="ico">✅</span><span>الفحص (5)</span><span class="nav-badge hidden" id="badgeChecklist">0</span></button>
+    <button class="nav-btn" data-tab="issues"><span class="ico">⏱</span><span>الملاحظات</span><span class="nav-badge hidden" id="badgeIssues">0</span></button>
+    <button class="nav-btn" data-tab="history"><span class="ico">🗂</span><span>السجل</span></button>
+    <button class="nav-btn" data-tab="channels"><span class="ico">🎨</span><span>القنوات</span></button>
+  </nav>
+
+  <!-- Modal: Add Issue / Note -->
+  <div class="modal-backdrop hidden" id="issueModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="issueModalTitle">إضافة عيب مؤثر</h3>
+        <button class="icon-btn" data-close="issueModal">✕</button>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="issueSeverity">النوع</label>
+          <select id="issueSeverity">
+            <option value="fix">عيب مؤثر (يوقف الـPASS)</option>
+            <option value="note">ملاحظة شكلية (لا توقف الفيديو)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="issueTimeInput">الوقت (ثواني أو MM:SS)</label>
+          <input type="text" id="issueTimeInput" class="input mono" placeholder="00:12" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="issueCategory">البند</label>
+        <select id="issueCategory"></select>
+      </div>
+      <div class="field">
+        <label for="issueText">المطلوب يتصلح / الملاحظة</label>
+        <textarea id="issueText" placeholder="مثال: الكلمة مقطوعة في آخر الجملة — وسّع الـcut ثانية."></textarea>
+      </div>
+      <div class="flex-gap mb-8">
+        <button class="btn btn-sm" type="button" id="btnCaptureFrame">📸 التقط صورة اللقطة الحالية</button>
+        <span id="frameCapturedHint" class="small-muted"></span>
+      </div>
+      <img id="issueFramePreview" class="issue-thumb hidden" alt="لقطة محفوظة" />
+      <div class="flex-gap mt-8">
+        <button class="btn btn-primary" style="flex:1" id="btnSaveIssue">حفظ</button>
+        <button class="btn" data-close="issueModal">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Report & Save Verdict -->
+  <div class="modal-backdrop hidden" id="reportModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>التقرير النهائي وحفظ المراجعة</h3>
+        <button class="icon-btn" data-close="reportModal">✕</button>
+      </div>
+      <div id="reportVerdictBox" class="alert warn"></div>
+      <pre class="report-box" id="reportTextBox"></pre>
+      <div class="flex-gap mt-8">
+        <button class="btn btn-primary" style="flex:1" id="btnSaveReviewToHistory">💾 حفظ في السجل</button>
+        <button class="btn" id="btnCopyReport">📋 نسخ</button>
+        <button class="btn" id="btnShareReport">📤 مشاركة</button>
+        <button class="btn" id="btnDownloadReport">⬇ TXT</button>
+      </div>
+      <div class="small-muted mt-8">تنبيه: حفظ الـPASS لا يعني أن الفيديو اتجدول للنشر، وهو مرتبط فقط بهذه النسخة وبصمتها الحالية.</div>
+    </div>
+  </div>
+
+  <!-- Modal: Add / Edit Channel -->
+  <div class="modal-backdrop hidden" id="channelModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="channelModalTitle">إضافة قناة</h3>
+        <button class="icon-btn" data-close="channelModal">✕</button>
+      </div>
+      <input type="hidden" id="chEditId" />
+      <div class="field">
+        <label for="chName">اسم القناة</label>
+        <input type="text" id="chName" class="input" placeholder="مثال: الكبسولة" />
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="chLang">اللغة / اللهجة المتوقعة</label>
+          <input type="text" id="chLang" class="input" placeholder="مصري طبيعي / Deutsch" />
+        </div>
+        <div class="field">
+          <label for="chDefaultFormat">النوع الافتراضي</label>
+          <select id="chDefaultFormat">
+            <option value="short">شورت / ريل 9:16</option>
+            <option value="long">حلقة طويلة 16:9</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="chPrimaryColor">لون الهوية الأساسي</label>
+          <input type="color" id="chPrimaryColor" class="input" value="#10b981" style="height:40px;padding:3px" />
+        </div>
+        <div class="field">
+          <label for="chLogoInput">شعار القناة (PNG للمعاينة فوق شمال)</label>
+          <input type="file" id="chLogoInput" accept="image/*" class="input" />
+        </div>
+      </div>
+      <div class="field">
+        <label><input type="checkbox" id="chReqMed" /> بوابة المصدر الطبي الإلزامية (لا PASS بدون مصدر)</label>
+      </div>
+      <div class="field">
+        <label><input type="checkbox" id="chNurseRule" /> إلزامي: حوار الممرض والمريض من غير موسيقى</label>
+      </div>
+      <div class="field">
+        <label for="chNotes">ملاحظات القناة</label>
+        <textarea id="chNotes"></textarea>
+      </div>
+      <div class="flex-gap mt-8">
+        <button class="btn btn-primary" style="flex:1" id="btnSaveChannel">حفظ القناة</button>
+        <button class="btn" data-close="channelModal">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Optional AI Assistant (BYOK) -->
+  <div class="modal-backdrop hidden" id="aiModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>✨ مساعد AI الاختياري (للاقتراحات فقط)</h3>
+        <button class="icon-btn" data-close="aiModal">✕</button>
+      </div>
+      <div class="alert info mb-8">
+        المساعد ده <strong>اختياري تماماً</strong> ومش بيمنح <strong>PASS</strong> أبداً. لو أضفت مفتاح Gemini API الخاص بك، هيبعت لقطات مختارة من الفيديو (بما فيها أول 3 ثواني) ويطلعلك ملاحظات مساعدة فقط. التطبيق كله شغال أوفلاين من غيره.
+      </div>
+      <div class="field">
+        <label for="aiApiKey">Gemini API Key (يُحفظ على جهازك فقط)</label>
+        <input type="password" id="aiApiKey" class="input mono" placeholder="AIza..." />
+      </div>
+      <div class="field">
+        <label for="aiModel">الموديل</label>
+        <input type="text" id="aiModel" class="input mono" value="gemini-2.5-flash" />
+      </div>
+      <div class="flex-gap">
+        <button class="btn btn-primary" id="btnRunAiCheck">🔍 فحص اللقطات مبدئياً</button>
+        <button class="btn" id="btnSaveAiKey">حفظ المفتاح</button>
+      </div>
+      <div id="aiResultBox" class="mt-8"></div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="./data.js"></script>
+  <script src="./db.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
